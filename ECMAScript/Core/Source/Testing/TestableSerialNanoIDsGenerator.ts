@@ -2,6 +2,8 @@ export interface TestableSerialNanoIDsGenerator {
 
   reportExternallyIssuedUsageOfIDs: (targetIDs: ReadonlyArray<string>) => Promise<void>;
 
+  reportIssuedButWillNotBeUsedIDs: (targetIDs: ReadonlyArray<string>) => Promise<void>;
+
   generateOne: () => Promise<string>;
 
   getForbiddenIDs: () => Promise<Set<string>>;

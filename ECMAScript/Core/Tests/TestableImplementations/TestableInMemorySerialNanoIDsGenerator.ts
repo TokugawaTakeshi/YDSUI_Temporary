@@ -31,6 +31,11 @@ export default class TestableInMemorySerialNanoIDsGenerator implements TestableS
     return Promise.resolve();
   }
 
+  public async reportIssuedButWillNotBeUsedIDs(targetIDs: ReadonlyArray<string>): Promise<void> {
+    this.synchronousCore.reportIssuedButWillNotBeUsedIDs(targetIDs);
+    return Promise.resolve();
+  }
+
   public async getForbiddenIDs(): Promise<Set<string>> {
     return Promise.resolve(this.synchronousCore.getForbiddenIDs());
   }

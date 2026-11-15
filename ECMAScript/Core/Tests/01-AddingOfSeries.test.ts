@@ -19,6 +19,6 @@ AddingOfSeriesCaseTester.test([
     instanceCreator:
         async (options: AddingOfSeriesCaseTester.InstanceCreator.Options):
             Promise<TestableInMemorySerialNanoIDsGenerator> =>
-              Promise.resolve(new TestableInMemorySerialNanoIDsGenerator({ ...options }))
+                Promise.resolve(new TestableInMemorySerialNanoIDsGenerator({ ...options }))
   }
 ]);

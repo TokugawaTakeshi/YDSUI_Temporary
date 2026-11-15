@@ -232,6 +232,14 @@ export default abstract class InMemorySerialNanoIDsGenerator {
 
   }
 
+  public reportIssuedButWillNotBeUsedIDs(targetIDs: ReadonlyArray<string>): void {
+    addElementsToSet({
+      targetSet: this.issuedButWillNotBeUsedIDs,
+      newElements: targetIDs,
+      mutably: true
+    });
+  }
+
   public getForbiddenIDs(): Set<string> {
     return new Set(this.forbiddenIDs);
   }

@@ -1,9 +1,9 @@
 import { NoInitialConditionsCaseTester } from "../Source";
 
 import TestablePersistentSerialNanoIDsGenerator from
-      "./TestableImplementations/TestablePersistentSerialNanoIDsGenerator";
+    "./TestableImplementations/TestablePersistentSerialNanoIDsGenerator";
 import TestableInMemorySerialNanoIDsGenerator from
-      "./TestableImplementations/TestableInMemorySerialNanoIDsGenerator";
+    "./TestableImplementations/TestableInMemorySerialNanoIDsGenerator";
 
 
 NoInitialConditionsCaseTester.test([

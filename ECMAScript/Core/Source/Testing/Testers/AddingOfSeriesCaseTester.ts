@@ -10,71 +10,75 @@ abstract class AddingOfSeriesCaseTester {
 
   public static test(
     implementations:
-        ReadonlyArray<Tester.Implementation<TestableSerialNanoIDsGenerator, AddingOfSeriesCaseTester.InstanceCreator.Options>>
+        ReadonlyArray<Tester.Implementation<TestableSerialNanoIDsGenerator, AddingOfSeriesCaseTester.InstanceCreator.Options>>,
+    hooks?: Tester.Hooks
   ): void {
+
+    Testing.before(hooks?.beforeAll);
+
+    Testing.beforeEach(hooks?.beforeEach);
 
     Testing.
 
         describe(
-          "No Initial Conditions",
+          "Adding of Series",
           async (): Promise<void> => {
 
-            await Promise.all(
-              implementations.map(
-                async (
-                  { instanceCreator: createInstance, nameForLogging: implementationNameForLogging }:
-                      Tester.Implementation<TestableSerialNanoIDsGenerator, AddingOfSeriesCaseTester.InstanceCreator.Options>
-                ): Promise<void> => {
+            for (const { instanceCreator: createInstance, nameForLogging: implementationNameForLogging } of implementations) {
+
+              /* eslint-disable-next-line no-await-in-loop --
+               * No parallel tests allowed here because passed implementations may conflict for same data source. */
+              await Testing.describe(
+                implementationNameForLogging,
+                async (): Promise<void> => {
 
                   const serialNanoID_Generator: TestableSerialNanoIDsGenerator =
-                        await createInstance({ initialPositions: new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID).fill("-") });
+                      await createInstance({ initialPositions: new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID).fill("-") });
 
-                  await Testing.describe(
-                    implementationNameForLogging,
-                    async (): Promise<void> => {
+                  const lastID_Of0thSeries: string = await serialNanoID_Generator.generateOne();
+                  const firstID_Of1stSeries: string = await serialNanoID_Generator.generateOne();
 
-                      const lastID_Of0thSeries: string = await serialNanoID_Generator.generateOne();
-                      const firstID_Of1stSeries: string = await serialNanoID_Generator.generateOne();
+                  await Promise.all([
 
-                      await Promise.all([
+                    Testing.test(
+                      "Last ID of 0th series is correct",
+                      (): void => {
 
-                        Testing.test(
-                          "Last ID of 0th series is correct",
-                          (): void => {
+                        Assert.deepStrictEqual(
+                          lastID_Of0thSeries,
+                          new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID).fill("-").join("")
+                        );
 
-                            Assert.deepStrictEqual(
-                              lastID_Of0thSeries,
-                              new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID).fill("-").join("")
-                            );
+                      }
+                    ),
 
-                          }
-                        ),
+                    Testing.test(
+                      "2st ID of 1st series is correct",
+                      (): void => {
 
-                        Testing.test(
-                          "2st ID of 1st series is correct",
-                          (): void => {
+                        Assert.deepStrictEqual(
+                          firstID_Of1stSeries,
+                          `1~${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID).fill("A").join("") }`
+                        );
 
-                            Assert.deepStrictEqual(
-                              firstID_Of1stSeries,
-                              `1~${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID).fill("A").join("") }`
-                            );
+                      }
+                    )
 
-                          }
-                        )
-
-                      ]);
-
-                    }
-                  );
+                  ]);
 
                 }
-              )
-            );
+              );
+
+            }
 
           }
         ).
 
         catch(Logger.logPromiseError);
+
+    Testing.afterEach(hooks?.afterEach);
+
+    Testing.after(hooks?.afterAll);
 
   }
 

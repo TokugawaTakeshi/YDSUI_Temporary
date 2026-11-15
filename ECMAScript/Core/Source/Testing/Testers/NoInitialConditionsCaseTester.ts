@@ -12,8 +12,13 @@ abstract class NoInitialConditionsCaseTester {
     implementations:
         ReadonlyArray<
           Tester.Implementation<TestableSerialNanoIDsGenerator, NoInitialConditionsCaseTester.InstanceCreator.Options>
-        >
+        >,
+    hooks?: Tester.Hooks
   ): void {
+
+    Testing.before(hooks?.beforeAll);
+
+    Testing.beforeEach(hooks?.beforeEach);
 
     Testing.
 
@@ -21,59 +26,56 @@ abstract class NoInitialConditionsCaseTester {
           "No Initial Conditions",
           async (): Promise<void> => {
 
-            await Promise.all(
-              implementations.map(
-                async (
-                  { instanceCreator: createInstance, nameForLogging: implementationNameForLogging }:
-                      Tester.Implementation<
-                        TestableSerialNanoIDsGenerator, NoInitialConditionsCaseTester.InstanceCreator.Options
-                      >
-                ): Promise<void> => {
+            for (const { instanceCreator: createInstance, nameForLogging: implementationNameForLogging } of implementations) {
 
-                  await Testing.describe(
-                    implementationNameForLogging,
-                    async (): Promise<void> => {
+              /* eslint-disable-next-line no-await-in-loop --
+               * No parallel tests allowed here because passed implementations may conflict for same data source. */
+              await Testing.describe(
+                implementationNameForLogging,
+                async (): Promise<void> => {
 
-                      const serialNanoID_Generator: TestableSerialNanoIDsGenerator = await createInstance({});
+                  const serialNanoID_Generator: TestableSerialNanoIDsGenerator = await createInstance({});
 
-                      const firstID: string = await serialNanoID_Generator.generateOne();
-                      const secondID: string = await serialNanoID_Generator.generateOne();
+                  const firstID: string = await serialNanoID_Generator.generateOne();
+                  const secondID: string = await serialNanoID_Generator.generateOne();
 
-                      await Promise.all([
+                  await Promise.all([
 
-                        Testing.test(
-                          "1st ID is correct",
-                          (): void => {
-                            Assert.deepStrictEqual(
-                              firstID,
-                              new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID).fill("A").join("")
-                            );
-                          }
-                        ),
+                    Testing.test(
+                      "1st ID is correct",
+                      (): void => {
+                        Assert.deepStrictEqual(
+                          firstID,
+                          new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID).fill("A").join("")
+                        );
+                      }
+                    ),
 
-                        Testing.test(
-                          "2st ID is correct",
-                          (): void => {
-                            Assert.deepStrictEqual(
-                              secondID,
-                              `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }B`
-                            );
-                          }
-                        )
+                    Testing.test(
+                      "2st ID is correct",
+                      (): void => {
+                        Assert.deepStrictEqual(
+                          secondID,
+                          `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }B`
+                        );
+                      }
+                    )
 
-                      ]);
-
-                    }
-                  );
+                  ]);
 
                 }
-              )
-            );
+              );
+
+            }
 
           }
         ).
 
         catch(Logger.logPromiseError);
+
+    Testing.afterEach(hooks?.afterEach);
+
+    Testing.after(hooks?.afterAll);
 
   }
 

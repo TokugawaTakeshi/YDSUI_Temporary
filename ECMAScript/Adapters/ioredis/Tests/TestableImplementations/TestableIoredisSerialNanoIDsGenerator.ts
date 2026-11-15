@@ -1,4 +1,4 @@
-import { TestableSerialNanoIDsGenerator } from "@yamato-daiwa/serial-unique-identifiers";
+import type { TestableSerialNanoIDsGenerator } from "@yamato-daiwa/serial-unique-identifiers";
 import IoredisSerialNanoIDsGenerator from "../../Source";
 
 
@@ -16,6 +16,8 @@ export default class TestableIoredisSerialNanoIDsGenerator
     return IoredisSerialNanoIDsGenerator.executeCommonInitialization({
 
       ...options,
+
+      mustRespectSourceDataPassedExplicitly: true,
 
       redisKeys: {
 
@@ -45,16 +47,20 @@ export default class TestableIoredisSerialNanoIDsGenerator
 
   }
 
-  public getForbiddenIDs(): Promise<Set<string>> {
-    return Promise.resolve(undefined);
+  public async getForbiddenIDs(): Promise<Set<string>> {
+    return new Set(await this.ioredisInstance.smembers(this.redisKeys.forbiddenIDs));
   }
 
-  public getIssuedButUsageNotConfirmedIDs(): Promise<Set<string>> {
-    return Promise.resolve(undefined);
+  public async getIssuedButUsageNotConfirmedIDs(): Promise<Set<string>> {
+    return new Set(await this.ioredisInstance.smembers(this.redisKeys.issuedButHasNotBeenUsedYetIDs));
   }
 
-  public getIssuedButWillNotBeUsedIDs(): Promise<Set<string>> {
-    return Promise.resolve(undefined);
+  public async getIssuedButWillNotBeUsedIDs(): Promise<Set<string>> {
+    return new Set(await this.ioredisInstance.smembers(this.redisKeys.issuedButHasBecomeUnnecessaryIDs));
+  }
+
+  public async reportIssuedButWillNotBeUsedIDs(targetIDs: ReadonlyArray<string>): Promise<void> {
+    await this.reportHasBecomeUnnecessaryIDs(targetIDs);
   }
 
 }

@@ -9,9 +9,14 @@ import Assert from "node:assert";
 class AbandonedIDsCaseTester {
 
   public static test(
-    instancesCreators:
-        ReadonlyArray<Tester.Implementation<TestableSerialNanoIDsGenerator, AbandonedIDsCaseTester.InstanceCreator.Options>>
+    implementations:
+        ReadonlyArray<Tester.Implementation<TestableSerialNanoIDsGenerator, AbandonedIDsCaseTester.InstanceCreator.Options>>,
+    hooks?: Tester.Hooks
   ): void {
+
+    Testing.before(hooks?.beforeAll);
+
+    Testing.beforeEach(hooks?.beforeEach);
 
     Testing.
 
@@ -19,86 +24,194 @@ class AbandonedIDsCaseTester {
           "Abandoned IDs...",
           async (): Promise<void> => {
 
-            await Promise.all([
+            /* [ Approach ] No parallel tests allowed here because passed implementations may conflict for same data source. */
+            await Testing.describe(
+              "... has been set initially",
+              async (): Promise<void> => {
 
-              Testing.describe(
-                "... has been set initially",
-                async (): Promise<void> => {
+                for (const { instanceCreator: createInstance, nameForLogging: implementationNameForLogging } of implementations) {
 
-                  await Promise.all(
-                    instancesCreators.map(
-                      async (
-                        { instanceCreator: createInstance, nameForLogging: implementationNameForLogging }:
-                            Tester.Implementation<TestableSerialNanoIDsGenerator, AbandonedIDsCaseTester.InstanceCreator.Options>
-                      ): Promise<void> => {
+                  /* eslint-disable-next-line no-await-in-loop --
+                   * No parallel tests allowed here because passed implementations may conflict for same data source. */
+                  await Testing.test(
+                    implementationNameForLogging,
+                    async (): Promise<void> => {
 
-                        const serialNanoID_Generator: TestableSerialNanoIDsGenerator =
-                            await createInstance({
-                              initialPositions: [ ...new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A"), "D" ],
-                              issuedButWillNotBeUsedIDs: new Set([
-                                `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }B`,
-                                `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }C`
-                              ])
-                            });
-
-                        await Testing.test(
-                          implementationNameForLogging,
-                          async (): Promise<void> => {
-
-                            const firstID__expectedToBePreviouslyIssued: string = await serialNanoID_Generator.generateOne();
-                            const secondID__expectedToBePreviouslyIssued: string = await serialNanoID_Generator.generateOne();
-                            const thirdID__expectedToBeNew: string = await serialNanoID_Generator.generateOne();
-
-                            await Promise.all([
-
-                              Testing.test(
-                                "1st ID has been issued from unused ones as expected",
-                                (): void => {
-                                  Assert.deepStrictEqual(
-                                    firstID__expectedToBePreviouslyIssued,
-                                    `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }B`
-                                  );
-                                }
-                              ),
-
-                              Testing.test(
-                                "2nd ID has been issued from unused ones as expected",
-                                (): void => {
-                                  Assert.deepStrictEqual(
-                                    secondID__expectedToBePreviouslyIssued,
-                                    `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }C`
-                                  );
-                                }
-                              ),
-
-                              Testing.test(
-                                "3rd ID has not been issued from current positions as expected",
-                                (): void => {
-                                  Assert.deepStrictEqual(
-                                    thirdID__expectedToBeNew,
-                                    `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }D`
-                                  );
-                                }
-                              )
-
-                            ]);
-
-                          }
-                        );
-
+                      function getConstantIssuedButWillNotBeUsedIDs(): Set<string> {
+                        return new Set<string>([
+                          `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }B`,
+                          `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }C`
+                        ]);
                       }
-                    )
+
+                      const serialNanoID_Generator: TestableSerialNanoIDsGenerator =
+
+                          await createInstance({
+                            initialPositions: [ ...new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A"), "D" ],
+                            issuedButWillNotBeUsedIDs: getConstantIssuedButWillNotBeUsedIDs()
+                          });
+
+                      const firstID__expectedToBePreviouslyIssued: string = await serialNanoID_Generator.generateOne();
+                      const secondID__expectedToBePreviouslyIssued: string = await serialNanoID_Generator.generateOne();
+                      const thirdID__expectedToBeNew: string = await serialNanoID_Generator.generateOne();
+
+                      /* [ Approach ]
+                      * The `AAAAAAAAAAAAAAAAAAAAB` -> `AAAAAAAAAAAAAAAAAAAAC` order can not bee guaranteed because
+                      *   storage order is implementation dependent. */
+                      const confirmedIssuedButWillNotBeUsedIDs: Set<string> = getConstantIssuedButWillNotBeUsedIDs();
+
+                      await Testing.test(
+                        "1st ID has been issued from unused ones as expected",
+                        (): void => {
+
+                          Assert.strictEqual(
+                            confirmedIssuedButWillNotBeUsedIDs.has(firstID__expectedToBePreviouslyIssued),
+                            true
+                          );
+
+                          /* [ Theory ]
+                           * This part will be executed if `firstID__expectedToBePreviouslyIssued` presents among
+                           *    `confirmedIssuedButWillNotBeUsedIDs`. */
+                          confirmedIssuedButWillNotBeUsedIDs.delete(firstID__expectedToBePreviouslyIssued);
+
+                        }
+                      );
+
+                      await Testing.test(
+                        "2nd ID has been issued from unused ones as expected",
+                        (): void => {
+
+                          Assert.deepStrictEqual(
+                            confirmedIssuedButWillNotBeUsedIDs.has(secondID__expectedToBePreviouslyIssued),
+                            true
+                          );
+
+                          /* [ Theory ]
+                           * This part will be executed if `secondID__expectedToBePreviouslyIssued` presents among
+                           *    `confirmedIssuedButWillNotBeUsedIDs`. */
+                          confirmedIssuedButWillNotBeUsedIDs.delete(secondID__expectedToBePreviouslyIssued);
+
+                        }
+                      );
+
+                      await Testing.test(
+                        "3rd ID has not been issued from current positions as expected",
+                        (): void => {
+                          Assert.deepStrictEqual(
+                            thirdID__expectedToBeNew,
+                            `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }D`
+                          );
+                        }
+                      );
+
+                    }
                   );
 
                 }
-              )
 
-            ]);
+              }
+            );
+
+            /* [ Approach ] No parallel tests allowed here because passed implementations may conflict for same data source. */
+            await Testing.describe(
+              "... has been reported",
+              async (): Promise<void> => {
+
+                for (const { instanceCreator: createInstance, nameForLogging: implementationNameForLogging } of implementations) {
+
+                  /* eslint-disable-next-line no-await-in-loop --
+                   * No parallel tests allowed here because passed implementations may conflict for same data source. */
+                  await Testing.test(
+                    implementationNameForLogging,
+                    async (): Promise<void> => {
+
+                      function getConstantIssuedButWillNotBeUsedIDs(): Set<string> {
+                        return new Set<string>([
+                          `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }B`,
+                          `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }C`
+                        ]);
+                      }
+
+                      const serialNanoID_Generator: TestableSerialNanoIDsGenerator =
+
+                          await createInstance({
+                            initialPositions: [ ...new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A"), "D" ]
+                          });
+
+
+                      await serialNanoID_Generator.reportIssuedButWillNotBeUsedIDs([
+                        ...getConstantIssuedButWillNotBeUsedIDs()
+                      ]);
+
+                      const firstID__expectedToBePreviouslyIssued: string = await serialNanoID_Generator.generateOne();
+                      const secondID__expectedToBePreviouslyIssued: string = await serialNanoID_Generator.generateOne();
+                      const thirdID__expectedToBeNew: string = await serialNanoID_Generator.generateOne();
+
+                      /* [ Approach ]
+                      * The `AAAAAAAAAAAAAAAAAAAAB` -> `AAAAAAAAAAAAAAAAAAAAC` order can not bee guaranteed because
+                      *   storage order is implementation dependent. */
+                      const confirmedIssuedButWillNotBeUsedIDs: Set<string> = getConstantIssuedButWillNotBeUsedIDs();
+
+                      await Testing.test(
+                        "1st ID has been issued from unused ones as expected",
+                        (): void => {
+
+                          Assert.strictEqual(
+                            confirmedIssuedButWillNotBeUsedIDs.has(firstID__expectedToBePreviouslyIssued),
+                            true
+                          );
+
+                          /* [ Theory ]
+                           * This part will be executed if `firstID__expectedToBePreviouslyIssued` presents among
+                           *    `confirmedIssuedButWillNotBeUsedIDs`. */
+                          confirmedIssuedButWillNotBeUsedIDs.delete(firstID__expectedToBePreviouslyIssued);
+
+                        }
+                      );
+
+                      await Testing.test(
+                        "2nd ID has been issued from unused ones as expected",
+                        (): void => {
+
+                          Assert.deepStrictEqual(
+                            confirmedIssuedButWillNotBeUsedIDs.has(secondID__expectedToBePreviouslyIssued),
+                            true
+                          );
+
+                          /* [ Theory ]
+                           * This part will be executed if `secondID__expectedToBePreviouslyIssued` presents among
+                           *    `confirmedIssuedButWillNotBeUsedIDs`. */
+                          confirmedIssuedButWillNotBeUsedIDs.delete(secondID__expectedToBePreviouslyIssued);
+
+                        }
+                      );
+
+                      await Testing.test(
+                        "3rd ID has not been issued from current positions as expected",
+                        (): void => {
+                          Assert.deepStrictEqual(
+                            thirdID__expectedToBeNew,
+                            `${ new Array(FIXED_CHARACTERS_COUNT_IN_NANO_ID - 1).fill("A").join("") }D`
+                          );
+                        }
+                      );
+
+                    }
+                  );
+
+                }
+
+              }
+            );
 
           }
         ).
 
         catch(Logger.logPromiseError);
+
+    Testing.afterEach(hooks?.afterEach);
+
+    Testing.after(hooks?.afterAll);
 
   }
 

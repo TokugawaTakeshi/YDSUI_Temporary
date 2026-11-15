@@ -1,5 +1,11 @@
 import type Redis from "ioredis";
 import { PersistentSerialNanoIDsGenerator } from "@yamato-daiwa/serial-unique-identifiers";
+import {
+  isArrayOfCertainTypeElements,
+  isBoolean,
+  isNumber,
+  isString
+} from "@yamato-daiwa/es-extensions";
 
 
 export abstract class IoredisSerialNanoIDsGenerator extends PersistentSerialNanoIDsGenerator {
@@ -52,7 +58,13 @@ export abstract class IoredisSerialNanoIDsGenerator extends PersistentSerialNano
   }
 
   public async whichIDsForbidden(targetIDs: ReadonlyArray<string>): Promise<Set<string>> {
-
+    return new Set(
+      (await this.ioredisInstance.smismember(this.redisKeys.issuedButHasNotBeenUsedYetIDs, ...targetIDs)).
+          flatMap(
+            (isExisting__1IfYes: number, index: number): Array<string> =>
+                (isExisting__1IfYes === 1 ? [ targetIDs[index] ] : [])
+          )
+    );
   }
 
 
@@ -85,12 +97,18 @@ export abstract class IoredisSerialNanoIDsGenerator extends PersistentSerialNano
       inheritorInstanceCreator,
       mustResetPreviousRecords = false,
       ioredisInstance,
-      redisKeys
+      redisKeys,
+      mustRespectSourceDataPassedExplicitly = false,
+      issuedButUsageNotConfirmedIDs = new Set(),
+      issuedButWillNotBeUsedIDs = new Set(),
+      forbiddenIDs = new Set(),
+      ...sourceData
     }:
         IoredisSerialNanoIDsGenerator.InitializationOptions &
         Readonly<{
           inheritorInstanceCreator:
-            (constructorParameter: IoredisSerialNanoIDsGenerator.ConstructorParameter) => Inheritor;
+              (constructorParameter: IoredisSerialNanoIDsGenerator.ConstructorParameter) => Inheritor;
+          mustRespectSourceDataPassedExplicitly?: boolean;
         }>
   ): Promise<Inheritor> {
 
@@ -104,11 +122,6 @@ export abstract class IoredisSerialNanoIDsGenerator extends PersistentSerialNano
         redisKeys.forbiddenIDs,
         redisKeys.mustInclude0thSeriesToIDsFlag
       );
-
-      return inheritorInstanceCreator({
-        ioredisInstance,
-        redisKeys
-      });
 
     }
 
@@ -124,38 +137,92 @@ export abstract class IoredisSerialNanoIDsGenerator extends PersistentSerialNano
         number | undefined,
         boolean | undefined
       ]> =
+
           await Promise.all([
 
-            ioredisInstance.
-                get(redisKeys.reversedPositions).
-                then(
-                  /* eslint-disable-next-line no-void -- "no-undefined" vs "no-null" conflict */
-                  (value: string | null): Array<string> | undefined => (value === null ? void 0 : JSON.parse(value))
-                ),
+            mustRespectSourceDataPassedExplicitly && isArrayOfCertainTypeElements(sourceData.initialPositions, isString) ?
 
-            ioredisInstance.
-                get(redisKeys.series).
-                then(
-                  /* eslint-disable-next-line no-void -- "no-undefined" vs "no-null" conflict */
-                  (value: string | null): number | undefined => (value === null ? void 0 : Number(value))
-                ),
+                (async (newInitialPositions: Array<string>): Promise<Array<string>> => {
 
-            ioredisInstance.
-                get(redisKeys.mustInclude0thSeriesToIDsFlag).
-                then(
-                  /* eslint-disable-next-line no-void -- "no-undefined" vs "no-null" conflict */
-                  (value: string | null): boolean | undefined => (value === null ? void 0 : value === "1")
-                )
+                  await ioredisInstance.del(redisKeys.reversedPositions);
+
+                  await ioredisInstance.set(redisKeys.reversedPositions, JSON.stringify(newInitialPositions.toReversed()));
+
+                  return newInitialPositions;
+
+                })(sourceData.initialPositions) :
+
+                ioredisInstance.
+                    get(redisKeys.reversedPositions).
+                    then(
+                      /* eslint-disable-next-line no-void -- "no-undefined" vs "no-null" conflict */
+                      (value: string | null): Array<string> | undefined => (value === null ? void 0 : JSON.parse(value))
+                    ),
+
+            mustRespectSourceDataPassedExplicitly && isNumber(sourceData.initialSeries, { mustConsiderNaN_AsNumber: true }) ?
+
+                (async (newInitialSeries: number): Promise<number> => {
+
+                  await ioredisInstance.set(redisKeys.series, newInitialSeries);
+
+                  return newInitialSeries;
+
+                })(sourceData.initialSeries) :
+
+                ioredisInstance.
+                    get(redisKeys.series).
+                    then(
+                      /* eslint-disable-next-line no-void -- "no-undefined" vs "no-null" conflict */
+                      (value: string | null): number | undefined => (value === null ? void 0 : Number(value))
+                    ),
+
+            mustRespectSourceDataPassedExplicitly && isBoolean(sourceData.mustInclude0thSeriesToIDs) ?
+
+                (async (mustInclude0thSeriesToIDsNow: boolean): Promise<boolean> => {
+
+                  await ioredisInstance.set(redisKeys.mustInclude0thSeriesToIDsFlag, mustInclude0thSeriesToIDsNow ? 1 : 0);
+
+                  return mustInclude0thSeriesToIDsNow;
+
+                })(sourceData.mustInclude0thSeriesToIDs) :
+
+                ioredisInstance.
+                    get(redisKeys.mustInclude0thSeriesToIDsFlag).
+                    then(
+                      /* eslint-disable-next-line no-void -- "no-undefined" vs "no-null" conflict */
+                      (value: string | null): boolean | undefined => (value === null ? void 0 : value === "1")
+                    )
 
           ]);
 
-    return inheritorInstanceCreator({
-      ioredisInstance,
-      redisKeys,
-      initialPositions,
-      initialSeries,
-      mustInclude0thSeriesToIDs
-    });
+
+    const generatorInstance: Inheritor =
+        inheritorInstanceCreator({
+          ioredisInstance,
+          redisKeys,
+          initialPositions,
+          initialSeries,
+          mustInclude0thSeriesToIDs
+        });
+
+    if (mustRespectSourceDataPassedExplicitly) {
+
+      await Promise.all([
+
+        ...issuedButUsageNotConfirmedIDs.size > 0 ?
+            [ generatorInstance.registerIssuedButNotUsedYetIDs([ ...issuedButUsageNotConfirmedIDs ]) ] : [ ],
+
+        ...issuedButWillNotBeUsedIDs.size > 0 ?
+            [ generatorInstance.reportHasBecomeUnnecessaryIDs([ ...issuedButWillNotBeUsedIDs ]) ] : [],
+
+        ...forbiddenIDs.size > 0 ?
+            [ generatorInstance.registerForbiddenIDs([ ...forbiddenIDs ]) ] : []
+
+      ]);
+
+    }
+
+    return generatorInstance;
 
   }
 
@@ -185,8 +252,12 @@ export namespace IoredisSerialNanoIDsGenerator {
   export type InitializationOptions =
 
       ConstructorParameter &
+
       Readonly<{
         mustResetPreviousRecords?: boolean;
+        issuedButUsageNotConfirmedIDs?: ReadonlySet<string>;
+        issuedButWillNotBeUsedIDs?: ReadonlySet<string>;
+        forbiddenIDs?: ReadonlySet<string>;
       }>;
 
 }

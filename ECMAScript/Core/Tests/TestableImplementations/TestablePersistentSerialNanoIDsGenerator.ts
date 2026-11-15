@@ -65,9 +65,9 @@ export default class TestablePersistentSerialNanoIDsGenerator
 
   public async reportHasBecomeUnnecessaryIDs(targetIDs: ReadonlyArray<string>): Promise<void> {
 
-    removeElementsFromSet({
+    addElementsToSet({
       targetSet: this.issuedButWillNotBeUsedIDs,
-      elementsToDelete: targetIDs,
+      newElements: targetIDs,
       mutably: true
     });
 
@@ -139,13 +139,18 @@ export default class TestablePersistentSerialNanoIDsGenerator
   protected async registerIssuedButNotUsedYetIDs(targetIDs: ReadonlyArray<string>): Promise<void> {
 
     addElementsToSet({
-      targetSet: this.issuedButWillNotBeUsedIDs,
-      mutably: false,
+      targetSet: this.issuedButUsageNotConfirmedIDs,
+      mutably: true,
       newElements: targetIDs
     });
 
     return Promise.resolve();
 
+  }
+
+  // !!!!
+  public async reportIssuedButWillNotBeUsedIDs(targetIDs: ReadonlyArray<string>): Promise<void> {
+    return this.reportHasBecomeUnnecessaryIDs(targetIDs);
   }
 
   protected override async synchronizeReversedPositions(): Promise<void> {
