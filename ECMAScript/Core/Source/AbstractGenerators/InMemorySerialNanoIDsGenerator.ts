@@ -252,6 +252,13 @@ export default abstract class InMemorySerialNanoIDsGenerator {
     return new Set(this.issuedButWillNotBeUsedIDs);
   }
 
+  /** @description [ Use Case ]
+   * Seeding of the
+   * */
+  public getReservedPositions(): Array<string> {
+    return [ ...this.reversedPositions ];
+  }
+
 
   /* ━━━ Protected Methods ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
   protected increment(): void {
